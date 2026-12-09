@@ -4,17 +4,20 @@ from database import create_tables, get_db_connection
 
 app = Flask(__name__)
 
-# Create database tables when the app starts
+# =====================================
+# DATABASE INITIALIZATION
+# =====================================
+
 create_tables()
 
 
 # =====================================
-# CORS - LOCAL DEVELOPMENT
+# CORS CONFIGURATION
 # =====================================
 
 ALLOWED_ORIGINS = [
     "http://127.0.0.1:5500",
-    "http://localhost:5500"
+    "http://localhost:5500",
     "https://mamis-masala.netlify.app"
 ]
 
@@ -26,12 +29,17 @@ def add_cors_headers(response):
 
     if origin in ALLOWED_ORIGINS:
         response.headers["Access-Control-Allow-Origin"] = origin
+
         response.headers["Access-Control-Allow-Methods"] = (
             "GET, POST, PUT, OPTIONS"
         )
+
         response.headers["Access-Control-Allow-Headers"] = (
-            "Content-Type"
+            "Content-Type, Authorization"
         )
+
+        response.headers["Access-Control-Max-Age"] = "600"
+
         response.headers["Vary"] = "Origin"
 
     return response
@@ -41,12 +49,12 @@ def add_cors_headers(response):
 # HOME AND TEST ROUTES
 # =====================================
 
-@app.route("/")
+@app.route("/", methods=["GET"])
 def home():
     return "Welcome to Mami's Masala Backend!"
 
 
-@app.route("/test")
+@app.route("/test", methods=["GET"])
 def test():
     return jsonify({
         "status": "success",
@@ -59,13 +67,34 @@ def test():
 # =====================================
 
 PRODUCT_PRICES = {
-    "Chilli Masala": {100: 50, 500: 225},
-    "Coriander Masala": {100: 30, 500: 135},
-    "Garam Masala": {100: 25, 500: 112.50},
-    "Dhaniya Masala": {100: 70, 500: 315},
-    "Mutton Masala": {100: 50, 500: 225},
-    "Chicken Masala": {100: 40, 500: 180},
-    "Fish Fry Masala": {100: 40, 500: 180}
+    "Chilli Masala": {
+        100: 50,
+        500: 225
+    },
+    "Coriander Masala": {
+        100: 30,
+        500: 135
+    },
+    "Garam Masala": {
+        100: 25,
+        500: 112.50
+    },
+    "Dhaniya Masala": {
+        100: 70,
+        500: 315
+    },
+    "Mutton Masala": {
+        100: 50,
+        500: 225
+    },
+    "Chicken Masala": {
+        100: 40,
+        500: 180
+    },
+    "Fish Fry Masala": {
+        100: 40,
+        500: 180
+    }
 }
 
 
@@ -73,13 +102,22 @@ PRODUCT_PRICES = {
 # CREATE NEW ORDER
 # =====================================
 
-@app.route("/api/orders", methods=["POST"])
+@app.route(
+    "/api/orders",
+    methods=["POST", "OPTIONS"]
+)
 def create_order():
+
+    # Handle browser CORS preflight
+    if request.method == "OPTIONS":
+        return "", 204
 
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return jsonify({"error": "Invalid JSON data"}), 400
+        return jsonify({
+            "error": "Invalid JSON data"
+        }), 400
 
     required_fields = [
         "customer_name",
@@ -90,7 +128,7 @@ def create_order():
     ]
 
     for field in required_fields:
-        if not data.get(field):
+        if field not in data or not data[field]:
             return jsonify({
                 "error": f"Missing field: {field}"
             }), 400
@@ -101,9 +139,10 @@ def create_order():
     pincode = data["pincode"]
     notes = data.get("notes", "")
 
-    if not all(isinstance(value, str) for value in [
-        name, phone, address, pincode, notes
-    ]):
+    if not all(
+        isinstance(value, str)
+        for value in [name, phone, address, pincode, notes]
+    ):
         return jsonify({
             "error": "Customer details must be text"
         }), 400
@@ -139,6 +178,7 @@ def create_order():
     prepared_items = []
     total = 0
 
+    # Validate all order items
     try:
 
         for item in items:
@@ -149,7 +189,9 @@ def create_order():
                 }), 400
 
             product_name = item["product_name"]
+
             pack = int(item["pack_size"])
+
             quantity = int(item["quantity"])
 
             if product_name not in PRODUCT_PRICES:
@@ -167,7 +209,7 @@ def create_order():
                     "error": "Quantity must be between 1 and 100"
                 }), 400
 
-            # Calculate price on the server
+            # Calculate price on server
             price = PRODUCT_PRICES[product_name][pack]
 
             subtotal = price * quantity
@@ -187,6 +229,7 @@ def create_order():
             "error": "Invalid order item details"
         }), 400
 
+    # Save order in database
     connection = get_db_connection()
 
     try:
@@ -235,7 +278,7 @@ def create_order():
             "total_amount": total
         }), 201
 
-    except Exception as error:
+    except Exception:
 
         connection.rollback()
 
@@ -291,6 +334,14 @@ def get_orders():
 
         return jsonify(result)
 
+    except Exception:
+
+        app.logger.exception("Could not retrieve orders")
+
+        return jsonify({
+            "error": "Could not retrieve orders"
+        }), 500
+
     finally:
         connection.close()
 
@@ -299,7 +350,7 @@ def get_orders():
 # ADMIN DASHBOARD
 # =====================================
 
-@app.route("/admin")
+@app.route("/admin", methods=["GET"])
 def admin():
 
     return send_from_directory(".", "admin.html")
@@ -311,9 +362,13 @@ def admin():
 
 @app.route(
     "/api/orders/<int:order_id>/status",
-    methods=["PUT"]
+    methods=["PUT", "OPTIONS"]
 )
 def update_order_status(order_id):
+
+    # Handle browser CORS preflight
+    if request.method == "OPTIONS":
+        return "", 204
 
     data = request.get_json(silent=True) or {}
 
@@ -356,6 +411,16 @@ def update_order_status(order_id):
             "new_status": new_status
         })
 
+    except Exception:
+
+        connection.rollback()
+
+        app.logger.exception("Status update failed")
+
+        return jsonify({
+            "error": "Could not update order status"
+        }), 500
+
     finally:
         connection.close()
 
@@ -365,6 +430,7 @@ def update_order_status(order_id):
 # =====================================
 
 if __name__ == "__main__":
+
     app.run(
         host="127.0.0.1",
         port=5000,
