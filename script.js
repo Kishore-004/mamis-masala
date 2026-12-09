@@ -3,8 +3,8 @@
 // MAMI'S MASALA - SHOPPING CART
 // =====================================
 
-// Flask backend address
-const API_URL = "http://127.0.0.1:5000/api/orders";
+// Live Flask backend address
+const API_URL = "https://mamis-masala.onrender.com/api/orders";
 
 // WhatsApp business number
 const WHATSAPP_NUMBER = "916380125796";
@@ -557,3 +557,4 @@ async function checkout() {
 displayProducts();
 
 updateCart();
+
