@@ -1,0 +1,318 @@
+
+/* =================================
+   MAMI'S MASALA - WEBSITE DESIGN
+================================= */
+
+/* Global Styles */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background-color: #fffaf0;
+    color: #333;
+    line-height: 1.6;
+}
+
+/* Navigation Bar */
+
+.navbar {
+    background-color: #8b1e16;
+    padding: 18px 0;
+}
+
+.navbar-brand {
+    font-size: 25px;
+    color: #ffc928 !important;
+}
+
+.nav-link {
+    color: white !important;
+    margin: 0 10px;
+    font-weight: 500;
+}
+
+.nav-link:hover {
+    color: #ffc928 !important;
+}
+
+/* Buttons */
+
+.btn-warning {
+    background-color: #ffbf00;
+    border: none;
+    color: #4a1900;
+    font-weight: 600;
+    border-radius: 8px;
+    padding: 12px 22px;
+}
+
+.btn-warning:hover {
+    background-color: #e6a900;
+    color: #fff;
+}
+
+/* Hero Section */
+
+.hero-section {
+    background: linear-gradient(
+        120deg,
+        #fff4d6,
+        #ffe7b0
+    );
+    padding: 80px 0;
+}
+
+.hero-tag {
+    color: #a52a1a;
+    font-weight: bold;
+    letter-spacing: 2px;
+    margin-bottom: 15px;
+}
+
+.hero-section h1 {
+    font-size: 52px;
+    font-weight: 800;
+    color: #751b12;
+    line-height: 1.2;
+    margin-bottom: 20px;
+}
+
+.hero-section h1 span {
+    color: #e09b00;
+}
+
+.hero-description {
+    font-size: 18px;
+    max-width: 500px;
+    margin-bottom: 28px;
+}
+
+.hero-image img {
+    width: 100%;
+    max-width: 520px;
+    height: 350px;
+    object-fit: cover;
+    border-radius: 20px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+}
+
+/* Features Section */
+
+.features-section {
+    background-color: white;
+    padding: 40px 0;
+}
+
+.features-section h5 {
+    color: #8b1e16;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+.features-section p {
+    color: #666;
+}
+
+/* Products Section */
+
+.products-section {
+    padding: 80px 0;
+    background-color: #fffaf0;
+}
+
+.section-heading {
+    margin-bottom: 45px;
+}
+
+.section-heading p {
+    color: #d28a00;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.section-heading h2 {
+    color: #801f16;
+    font-size: 38px;
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+
+.section-heading span {
+    color: #666;
+}
+
+/* Product Cards */
+
+.product-card {
+    background-color: white;
+    border-radius: 15px;
+    padding: 25px;
+    text-align: center;
+    height: 100%;
+    border: 1px solid #f1dfc4;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.06);
+    transition: 0.3s ease;
+}
+
+.product-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 25px rgba(0,0,0,0.12);
+}
+
+.product-card h5 {
+    color: #801f16;
+    font-weight: bold;
+    margin: 15px 0 8px;
+}
+
+.product-card .price {
+    color: #c17a00;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+/* About Section */
+
+.about-section {
+    background-color: #8b1e16;
+    color: white;
+    padding: 75px 20px;
+}
+
+.about-section p:first-child {
+    color: #ffcd43;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.about-section h2 {
+    font-size: 35px;
+    margin: 15px 0;
+}
+
+/* Contact Section */
+
+.contact-section {
+    background-color: #fff0ce;
+    padding: 65px 20px;
+}
+
+.contact-section h2 {
+    color: #801f16;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+/* Footer */
+
+.footer {
+    background-color: #49140f;
+    color: white;
+    padding: 30px 15px;
+}
+
+.footer h4 {
+    color: #ffc928;
+    font-weight: bold;
+}
+
+.footer p {
+    margin-top: 10px;
+}
+
+/* Mobile Responsive Design */
+
+@media (max-width: 768px) {
+
+    .hero-section {
+        padding: 45px 15px;
+        text-align: center;
+    }
+
+    .hero-section h1 {
+        font-size: 36px;
+    }
+
+    .hero-description {
+        font-size: 16px;
+    }
+
+    .hero-image {
+        margin-top: 35px;
+    }
+
+    .hero-image img {
+        height: 250px;
+    }
+
+    .section-heading h2 {
+        font-size: 29px;
+    }
+
+    .about-section h2 {
+        font-size: 28px;
+    }
+
+}
+.product-card img {
+    border-radius: 12px;
+    margin-bottom: 10px;
+}
+
+.product-card p {
+    color: #777;
+}
+
+/* SHOPPING CART DESIGN */
+
+.cart-section {
+    background: #fff0ce;
+    padding: 25px;
+    border-radius: 15px;
+    border: 1px solid #e8d1a8;
+}
+
+.cart-box h3 {
+    color: #801f16;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+.cart-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    background: white;
+    padding: 15px;
+    margin: 10px 0;
+    border-radius: 10px;
+}
+
+.cart-item p {
+    margin: 5px 0 0;
+    color: #777;
+}
+
+.cart-box h4 {
+    color: #801f16;
+    font-weight: bold;
+    margin-top: 20px;
+}
+
+@media (max-width: 576px) {
+    .cart-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
