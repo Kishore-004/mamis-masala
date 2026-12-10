@@ -1,8 +1,44 @@
 
-from flask import Flask, jsonify, request, send_from_directory
+import os
+import hmac
+from functools import wraps
+from datetime import timedelta
+
+from flask import (
+    Flask,
+    jsonify,
+    request,
+    send_from_directory,
+    session
+)
+
 from database import create_tables, get_db_connection
 
+
+# =====================================
+# FLASK APPLICATION
+# =====================================
+
 app = Flask(__name__)
+
+# Configure secret key through environment variables.
+# Never use the fallback key in production.
+app.secret_key = os.environ.get("SECRET_KEY")
+
+if not app.secret_key:
+    if os.environ.get("RENDER"):
+        raise RuntimeError("SECRET_KEY environment variable is missing.")
+    app.secret_key = "local-development-key-change-before-deployment"
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=(
+        os.environ.get("SESSION_COOKIE_SECURE", "true").lower() == "true"
+    ),
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8)
+)
+
 
 # =====================================
 # DATABASE INITIALIZATION
@@ -39,10 +75,117 @@ def add_cors_headers(response):
         )
 
         response.headers["Access-Control-Max-Age"] = "600"
-
+        response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Vary"] = "Origin"
 
     return response
+
+
+# =====================================
+# ADMIN AUTHENTICATION
+# =====================================
+
+def admin_required(function):
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+
+        if not session.get("admin_logged_in"):
+            return jsonify({
+                "status": "error",
+                "message": "Unauthorized. Please login."
+            }), 401
+
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+# =====================================
+# ADMIN LOGIN
+# =====================================
+
+@app.route("/api/admin/login", methods=["POST"])
+def admin_login():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "status": "error",
+            "message": "Invalid request"
+        }), 400
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify({
+            "status": "error",
+            "message": "Username and password are required"
+        }), 400
+
+    configured_username = os.environ.get("ADMIN_USERNAME")
+    configured_password = os.environ.get("ADMIN_PASSWORD")
+
+    if not configured_username or not configured_password:
+        app.logger.error("Admin credentials are not configured.")
+        return jsonify({
+            "status": "error",
+            "message": "Admin login is not configured"
+        }), 503
+
+    username_valid = hmac.compare_digest(
+        username.encode("utf-8"),
+        configured_username.encode("utf-8")
+    )
+
+    password_valid = hmac.compare_digest(
+        password.encode("utf-8"),
+        configured_password.encode("utf-8")
+    )
+
+    if not (username_valid and password_valid):
+        return jsonify({
+            "status": "error",
+            "message": "Invalid username or password"
+        }), 401
+
+    session.clear()
+    session["admin_logged_in"] = True
+    session.permanent = True
+
+    return jsonify({
+        "status": "success",
+        "message": "Login successful"
+    }), 200
+
+
+# =====================================
+# CHECK ADMIN SESSION
+# =====================================
+
+@app.route("/api/admin/session", methods=["GET"])
+def check_admin_session():
+
+    return jsonify({
+        "authenticated": bool(session.get("admin_logged_in"))
+    })
+
+
+# =====================================
+# ADMIN LOGOUT
+# =====================================
+
+@app.route("/api/admin/logout", methods=["POST"])
+def admin_logout():
+
+    session.clear()
+
+    return jsonify({
+        "status": "success",
+        "message": "Logged out successfully"
+    })
 
 
 # =====================================
@@ -51,11 +194,13 @@ def add_cors_headers(response):
 
 @app.route("/", methods=["GET"])
 def home():
+
     return "Welcome to Mami's Masala Backend!"
 
 
 @app.route("/test", methods=["GET"])
 def test():
+
     return jsonify({
         "status": "success",
         "message": "Mami's Masala backend is running!"
@@ -67,30 +212,37 @@ def test():
 # =====================================
 
 PRODUCT_PRICES = {
+
     "Chilli Masala": {
         100: 50,
         500: 225
     },
+
     "Coriander Masala": {
         100: 30,
         500: 135
     },
+
     "Garam Masala": {
         100: 25,
         500: 112.50
     },
+
     "Dhaniya Masala": {
         100: 70,
         500: 315
     },
+
     "Mutton Masala": {
         100: 50,
         500: 225
     },
+
     "Chicken Masala": {
         100: 40,
         500: 180
     },
+
     "Fish Fry Masala": {
         100: 40,
         500: 180
@@ -99,18 +251,11 @@ PRODUCT_PRICES = {
 
 
 # =====================================
-# CREATE NEW ORDER
+# CREATE NEW CUSTOMER ORDER
 # =====================================
 
-@app.route(
-    "/api/orders",
-    methods=["POST", "OPTIONS"]
-)
+@app.route("/api/orders", methods=["POST"])
 def create_order():
-
-    # Handle browser CORS preflight
-    if request.method == "OPTIONS":
-        return "", 204
 
     data = request.get_json(silent=True)
 
@@ -128,6 +273,7 @@ def create_order():
     ]
 
     for field in required_fields:
+
         if field not in data or not data[field]:
             return jsonify({
                 "error": f"Missing field: {field}"
@@ -178,7 +324,7 @@ def create_order():
     prepared_items = []
     total = 0
 
-    # Validate all order items
+    # Validate order items and calculate prices on server.
     try:
 
         for item in items:
@@ -189,9 +335,7 @@ def create_order():
                 }), 400
 
             product_name = item["product_name"]
-
             pack = int(item["pack_size"])
-
             quantity = int(item["quantity"])
 
             if product_name not in PRODUCT_PRICES:
@@ -209,11 +353,8 @@ def create_order():
                     "error": "Quantity must be between 1 and 100"
                 }), 400
 
-            # Calculate price on server
             price = PRODUCT_PRICES[product_name][pack]
-
             subtotal = price * quantity
-
             total += subtotal
 
             prepared_items.append((
@@ -229,7 +370,7 @@ def create_order():
             "error": "Invalid order item details"
         }), 400
 
-    # Save order in database
+    # Save order in database.
     connection = get_db_connection()
 
     try:
@@ -281,7 +422,6 @@ def create_order():
     except Exception:
 
         connection.rollback()
-
         app.logger.exception("Order saving failed")
 
         return jsonify({
@@ -294,9 +434,11 @@ def create_order():
 
 # =====================================
 # GET ALL ORDERS
+# ADMIN LOGIN REQUIRED
 # =====================================
 
 @app.route("/api/orders", methods=["GET"])
+@admin_required
 def get_orders():
 
     connection = get_db_connection()
@@ -347,7 +489,7 @@ def get_orders():
 
 
 # =====================================
-# ADMIN DASHBOARD
+# ADMIN DASHBOARD PAGE
 # =====================================
 
 @app.route("/admin", methods=["GET"])
@@ -358,17 +500,15 @@ def admin():
 
 # =====================================
 # UPDATE ORDER STATUS
+# ADMIN LOGIN REQUIRED
 # =====================================
 
 @app.route(
     "/api/orders/<int:order_id>/status",
-    methods=["PUT", "OPTIONS"]
+    methods=["PUT"]
 )
+@admin_required
 def update_order_status(order_id):
-
-    # Handle browser CORS preflight
-    if request.method == "OPTIONS":
-        return "", 204
 
     data = request.get_json(silent=True) or {}
 
@@ -414,7 +554,6 @@ def update_order_status(order_id):
     except Exception:
 
         connection.rollback()
-
         app.logger.exception("Status update failed")
 
         return jsonify({
