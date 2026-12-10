@@ -53,6 +53,31 @@
             white-space: nowrap;
         }
 
+        .login-container {
+            max-width: 430px;
+            margin: 70px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 14px;
+            box-shadow: 0 2px 12px #ddd;
+        }
+
+        .login-container h3 {
+            color: #801f16;
+            font-weight: bold;
+        }
+
+        .login-btn {
+            background: #801f16;
+            color: white;
+            width: 100%;
+        }
+
+        .login-btn:hover {
+            background: #5f170f;
+            color: white;
+        }
+
         @media (max-width: 576px) {
             .search-box {
                 min-width: 100%;
@@ -65,11 +90,82 @@
 
     <!-- HEADER -->
     <div class="header">
-        <h2>🌶️ Mami's Masala</h2>
-        <p class="mb-0">Admin Order Management Dashboard</p>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h2>🌶️ Mami's Masala</h2>
+                <p class="mb-0">Admin Order Management Dashboard</p>
+            </div>
+
+            <button
+                id="logout-btn"
+                class="btn btn-light"
+                style="display:none"
+                onclick="logoutAdmin()">
+                Logout
+            </button>
+        </div>
     </div>
 
-    <div class="container my-4">
+
+    <!-- ADMIN LOGIN -->
+    <div class="container" id="login-section">
+
+        <div class="login-container">
+
+            <h3 class="text-center mb-2">Admin Login</h3>
+
+            <p class="text-center text-muted mb-4">
+                Login to manage customer orders
+            </p>
+
+            <form id="login-form">
+
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        class="form-control"
+                        placeholder="Enter username"
+                        autocomplete="username"
+                        required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        class="form-control"
+                        placeholder="Enter password"
+                        autocomplete="current-password"
+                        required>
+                </div>
+
+                <div
+                    id="login-error"
+                    class="text-danger mb-3"
+                    role="alert">
+                </div>
+
+                <button
+                    type="submit"
+                    id="login-btn"
+                    class="btn login-btn">
+                    Login
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+
+    <!-- ADMIN DASHBOARD -->
+    <div class="container my-4" id="dashboard-section" style="display:none">
 
         <!-- DASHBOARD STATISTICS -->
         <div class="row g-3 mb-4">
@@ -97,7 +193,8 @@
 
         </div>
 
-        <!-- CUSTOMER ORDERS SECTION -->
+
+        <!-- CUSTOMER ORDERS -->
         <div class="table-container">
 
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -111,8 +208,7 @@
                         id="search-orders"
                         class="form-control search-box"
                         placeholder="Search name, phone, ID or product..."
-                        oninput="filterOrders()"
-                    >
+                        oninput="filterOrders()">
 
                     <button
                         class="btn btn-warning"
@@ -123,6 +219,7 @@
                 </div>
 
             </div>
+
 
             <!-- ORDERS TABLE -->
             <div class="table-responsive">
@@ -163,13 +260,225 @@
 
     </div>
 
+
     <script>
 
+        // =====================================
         // STORE ORDERS
+        // =====================================
+
         let allOrders = [];
+        let refreshInterval = null;
 
 
+        // =====================================
+        // SHOW LOGIN OR DASHBOARD
+        // =====================================
+
+        function showLogin() {
+
+            document.getElementById("login-section").style.display = "block";
+            document.getElementById("dashboard-section").style.display = "none";
+            document.getElementById("logout-btn").style.display = "none";
+
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+                refreshInterval = null;
+            }
+
+            allOrders = [];
+        }
+
+
+        function showDashboard() {
+
+            document.getElementById("login-section").style.display = "none";
+            document.getElementById("dashboard-section").style.display = "block";
+            document.getElementById("logout-btn").style.display = "inline-block";
+
+            loadOrders();
+
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+
+            refreshInterval = setInterval(loadOrders, 30000);
+        }
+
+
+        // =====================================
+        // CHECK ADMIN SESSION
+        // =====================================
+
+        async function checkAdminSession() {
+
+            try {
+
+                const response = await fetch("/api/admin/session", {
+                    credentials: "same-origin"
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.authenticated) {
+                    showDashboard();
+                } else {
+                    showLogin();
+                }
+
+            } catch (error) {
+
+                showLogin();
+
+                document.getElementById("login-error").textContent =
+                    "Unable to connect to server. Please refresh the page.";
+
+                console.error(error);
+            }
+        }
+
+
+        // =====================================
+        // ADMIN LOGIN
+        // =====================================
+
+        document.getElementById("login-form").addEventListener(
+            "submit",
+            async function(event) {
+
+                event.preventDefault();
+
+                const username =
+                    document.getElementById("username").value.trim();
+
+                const password =
+                    document.getElementById("password").value;
+
+                const errorBox =
+                    document.getElementById("login-error");
+
+                const loginButton =
+                    document.getElementById("login-btn");
+
+                errorBox.textContent = "";
+
+                loginButton.disabled = true;
+                loginButton.textContent = "Logging in...";
+
+                try {
+
+                    const response = await fetch("/api/admin/login", {
+
+                        method: "POST",
+
+                        credentials: "same-origin",
+
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+
+                        body: JSON.stringify({
+                            username: username,
+                            password: password
+                        })
+
+                    });
+
+                    const result = await response.json();
+
+                    if (!response.ok) {
+
+                        errorBox.textContent =
+                            result.message || "Invalid username or password";
+
+                        return;
+                    }
+
+                    document.getElementById("login-form").reset();
+
+                    showDashboard();
+
+                } catch (error) {
+
+                    errorBox.textContent =
+                        "Unable to connect to server. Please try again.";
+
+                    console.error(error);
+
+                } finally {
+
+                    loginButton.disabled = false;
+                    loginButton.textContent = "Login";
+
+                }
+
+            }
+        );
+
+
+        // =====================================
+        // ADMIN LOGOUT
+        // =====================================
+
+        async function logoutAdmin() {
+
+            if (!confirm("Are you sure you want to logout?")) {
+                return;
+            }
+
+            try {
+
+                const response = await fetch("/api/admin/logout", {
+
+                    method: "POST",
+
+                    credentials: "same-origin"
+
+                });
+
+                if (!response.ok) {
+                    alert("Logout failed. Please try again.");
+                    return;
+                }
+
+                showLogin();
+
+                document.getElementById("login-error").textContent = "";
+
+                alert("You have logged out successfully.");
+
+            } catch (error) {
+
+                alert("Unable to logout. Please try again.");
+
+                console.error(error);
+            }
+        }
+
+
+        // =====================================
+        // HTML ESCAPING
+        // =====================================
+
+        function escapeHTML(value) {
+
+            return String(value ?? "").replace(/[&<>"']/g, char => ({
+
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+
+            })[char]);
+
+        }
+
+
+        // =====================================
         // SEARCH ORDERS
+        // =====================================
+
         function filterOrders() {
 
             const searchText = document
@@ -180,16 +489,18 @@
 
             const filteredOrders = allOrders.filter(order => {
 
-                const productNames = order.items
+                const productNames = (order.items || [])
                     .map(item => item.product_name)
                     .join(" ");
 
                 const searchableText = [
+
                     order.id,
                     order.customer_name,
                     order.customer_phone,
                     productNames,
                     order.status
+
                 ].join(" ").toLowerCase();
 
                 return searchableText.includes(searchText);
@@ -200,14 +511,29 @@
         }
 
 
+        // =====================================
         // LOAD ORDERS FROM DATABASE
+        // =====================================
+
         async function loadOrders() {
 
             const table = document.getElementById("orders-table");
 
             try {
 
-                const response = await fetch("/api/orders");
+                const response = await fetch("/api/orders", {
+                    credentials: "same-origin"
+                });
+
+                if (response.status === 401) {
+
+                    showLogin();
+
+                    document.getElementById("login-error").textContent =
+                        "Your session expired. Please login again.";
+
+                    return;
+                }
 
                 if (!response.ok) {
                     throw new Error("Unable to fetch orders");
@@ -215,7 +541,6 @@
 
                 allOrders = await response.json();
 
-                // UPDATE STATISTICS
                 let totalSales = 0;
                 let newOrders = 0;
 
@@ -238,7 +563,6 @@
                 document.getElementById("total-sales").textContent =
                     "₹" + totalSales.toFixed(2);
 
-                // DISPLAY SEARCH RESULTS
                 filterOrders();
 
                 document.getElementById("last-updated").textContent =
@@ -249,18 +573,20 @@
                 table.innerHTML = `
                     <tr>
                         <td colspan="7" class="text-center text-danger">
-                            Unable to load orders. Check Flask server.
+                            Unable to load orders. Please try refreshing.
                         </td>
                     </tr>
                 `;
 
                 console.error(error);
-
             }
         }
 
 
+        // =====================================
         // DISPLAY ORDERS
+        // =====================================
+
         function displayOrders(orders) {
 
             const table = document.getElementById("orders-table");
@@ -282,15 +608,17 @@
 
             orders.forEach(order => {
 
-                const products = order.items.map(item =>
-                    `${item.product_name} (${item.pack_size}g × ${item.quantity})`
+                const products = (order.items || []).map(item =>
+                    `${escapeHTML(item.product_name)} (${escapeHTML(item.pack_size)}g × ${escapeHTML(item.quantity)})`
                 ).join("<br>");
+
+                const status = order.status || "New";
 
                 const row = document.createElement("tr");
 
                 row.innerHTML = `
 
-                    <td>#${order.id}</td>
+                    <td>#${escapeHTML(order.id)}</td>
 
                     <td>${escapeHTML(order.customer_name)}</td>
 
@@ -301,36 +629,38 @@
                     <td>₹${Number(order.total_amount).toFixed(2)}</td>
 
                     <td>
+
                         <select
                             class="form-select status-select"
-                            onchange="updateStatus(${order.id}, this.value)">
+                            onchange="updateStatus(${Number(order.id)}, this.value)">
 
                             <option value="New"
-                                ${order.status === "New" ? "selected" : ""}>
+                                ${status === "New" ? "selected" : ""}>
                                 New
                             </option>
 
                             <option value="Confirmed"
-                                ${order.status === "Confirmed" ? "selected" : ""}>
+                                ${status === "Confirmed" ? "selected" : ""}>
                                 Confirmed
                             </option>
 
                             <option value="Packed"
-                                ${order.status === "Packed" ? "selected" : ""}>
+                                ${status === "Packed" ? "selected" : ""}>
                                 Packed
                             </option>
 
                             <option value="Delivered"
-                                ${order.status === "Delivered" ? "selected" : ""}>
+                                ${status === "Delivered" ? "selected" : ""}>
                                 Delivered
                             </option>
 
                             <option value="Cancelled"
-                                ${order.status === "Cancelled" ? "selected" : ""}>
+                                ${status === "Cancelled" ? "selected" : ""}>
                                 Cancelled
                             </option>
 
                         </select>
+
                     </td>
 
                     <td>${escapeHTML(order.created_at)}</td>
@@ -344,21 +674,10 @@
         }
 
 
-        // BASIC HTML ESCAPING FOR CUSTOMER TEXT
-        function escapeHTML(value) {
-
-            return String(value ?? "").replace(/[&<>"']/g, char => ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;"
-            })[char]);
-
-        }
-
-
+        // =====================================
         // UPDATE ORDER STATUS
+        // =====================================
+
         async function updateStatus(orderId, newStatus) {
 
             try {
@@ -366,7 +685,10 @@
                 const response = await fetch(
                     `/api/orders/${orderId}/status`,
                     {
+
                         method: "PUT",
+
+                        credentials: "same-origin",
 
                         headers: {
                             "Content-Type": "application/json"
@@ -375,10 +697,21 @@
                         body: JSON.stringify({
                             status: newStatus
                         })
+
                     }
                 );
 
                 const result = await response.json();
+
+                if (response.status === 401) {
+
+                    showLogin();
+
+                    document.getElementById("login-error").textContent =
+                        "Your session expired. Please login again.";
+
+                    return;
+                }
 
                 if (!response.ok) {
 
@@ -389,7 +722,6 @@
                     return;
                 }
 
-                // UPDATE LOCAL ORDER DATA
                 const order = allOrders.find(item => item.id === orderId);
 
                 if (order) {
@@ -401,7 +733,6 @@
                     " updated to " + newStatus
                 );
 
-                // REFRESH DASHBOARD
                 loadOrders();
 
             } catch (error) {
@@ -411,17 +742,15 @@
                 console.error(error);
 
                 loadOrders();
-
             }
         }
 
 
-        // INITIAL LOAD
-        loadOrders();
+        // =====================================
+        // INITIALIZE ADMIN PAGE
+        // =====================================
 
-
-        // AUTOMATIC REFRESH EVERY 30 SECONDS
-        setInterval(loadOrders, 30000);
+        checkAdminSession();
 
     </script>
 
